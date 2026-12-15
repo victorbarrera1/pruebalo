@@ -1,0 +1,32 @@
+# Copy to .github/workflows/pruebalo.yml in your repository.
+name: pruebalo
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write   # to post the sticky comment
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # pruebalo needs the base commit to run the tests there too
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install your project and its test dependencies
+        run: pip install -e . pytest
+
+      - uses: victorbarrera1/pruebalo@v0.1.0
+        with:
+          provider: anthropic          # or openai; ollama needs a self-hosted runner
+          model: ${{ vars.PRUEBALO_MODEL }}
+          fail-on: never               # set to proven to block merges on proven bugs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

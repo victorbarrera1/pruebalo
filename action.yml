@@ -1,0 +1,91 @@
+name: pruebalo
+description: AI code review that only reports bugs it can prove with a failing test.
+author: Víctor Barrera
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  provider:
+    description: "ollama, openai, anthropic or auto (picks the first API key it finds)."
+    default: auto
+  model:
+    description: "Model name. Required for openai and anthropic."
+    default: ""
+  findings:
+    description: "Path to a findings JSON file. When set, skip the model and only verify these."
+    default: ""
+  base:
+    description: "Base revision. Defaults to the pull request's base commit."
+    default: ""
+  max-findings:
+    description: "Most findings to ask the model for."
+    default: "5"
+  timeout:
+    description: "Seconds each test may run."
+    default: "60"
+  fail-on:
+    description: "proven to fail the job when a bug is proven, never to only report."
+    default: never
+  comment:
+    description: "Post or update one sticky comment on the pull request."
+    default: "true"
+
+outputs:
+  proven:
+    description: Number of findings proven by a failing test.
+    value: ${{ steps.run.outputs.proven }}
+  report:
+    description: Path to the JSON report.
+    value: ${{ steps.run.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install pruebalo
+      shell: bash
+      run: python -m pip install --quiet "${GITHUB_ACTION_PATH}[anthropic]"
+
+    - name: Review
+      id: run
+      shell: bash
+      env:
+        INPUT_PROVIDER: ${{ inputs.provider }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_FINDINGS: ${{ inputs.findings }}
+        INPUT_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        INPUT_MAX: ${{ inputs.max-findings }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        set -euo pipefail
+        out="${RUNNER_TEMP}/pruebalo"
+        mkdir -p "$out"
+        common=(--timeout "$INPUT_TIMEOUT" --fail-on never -f json -o "$out/report.json"
+                --markdown-out "$out/report.md")
+        if [ -n "$INPUT_BASE" ]; then common+=(--base "$INPUT_BASE"); fi
+        if [ -n "$INPUT_FINDINGS" ]; then
+          python -m pruebalo verify "$INPUT_FINDINGS" "${common[@]}"
+        else
+          model=()
+          if [ -n "$INPUT_MODEL" ]; then model=(--model "$INPUT_MODEL"); fi
+          python -m pruebalo review "${common[@]}" --provider "$INPUT_PROVIDER" "${model[@]}" \
+            -n "$INPUT_MAX" --save-findings "$out/findings.json"
+        fi
+        proven=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["summary"]["proven"])' "$out/report.json")
+        echo "proven=$proven" >> "$GITHUB_OUTPUT"
+        echo "report=$out/report.json" >> "$GITHUB_OUTPUT"
+        cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python -m pruebalo comment "${RUNNER_TEMP}/pruebalo/report.md"
+
+    - name: Fail on proven bugs
+      if: inputs.fail-on == 'proven' && steps.run.outputs.proven != '0'
+      shell: bash
+      run: |
+        echo "::error::pruebalo proved ${{ steps.run.outputs.proven }} bug(s) with failing tests."
+        exit 1

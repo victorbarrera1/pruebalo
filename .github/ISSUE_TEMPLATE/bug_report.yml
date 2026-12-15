@@ -1,0 +1,29 @@
+name: Bug report
+description: pruebalo did something wrong or crashed.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what did you get?
+    validations:
+      required: true
+  - type: textarea
+    id: verdict
+    attributes:
+      label: Wrong verdict?
+      description: If a finding got the wrong verdict, paste the finding (title and test) and the output of `pruebalo verify findings.json -f json`.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: pruebalo version
+      placeholder: "pruebalo --version"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python and provider
+      placeholder: "Ubuntu 24.04, Python 3.12, ollama qwen2.5-coder:7b"
