@@ -120,3 +120,19 @@ def test_review_provider_error_exits_2(shop, monkeypatch):
     result = runner.invoke(cli.app, ["review", "--base", base, "--repo", str(repo)])
     assert result.exit_code == 2
     assert "no model configured" in result.output
+
+
+def test_demo_runs_without_a_model():
+    result = runner.invoke(cli.app, ["demo"])
+    assert result.exit_code == 0, result.output
+    assert "2 proven · 1 already broken before this change · 3 dropped" in result.output
+
+
+def test_demo_keeps_the_repo_when_asked(tmp_path):
+    target = tmp_path / "shop"
+    result = runner.invoke(cli.app, ["demo", "--path", str(target)])
+    assert result.exit_code == 0, result.output
+    assert (target / "findings.json").exists()
+    assert (target / "shop" / "pricing.py").exists()
+    again = runner.invoke(cli.app, ["demo", "--path", str(target)])
+    assert again.exit_code == 2

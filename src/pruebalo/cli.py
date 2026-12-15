@@ -10,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from pruebalo import __version__, github, gitops, prover, report, reviewer
+from pruebalo import __version__, demo, github, gitops, prover, report, reviewer
 from pruebalo.models import Finding, Result, Review
 from pruebalo.providers import ProviderError, get_provider
 
@@ -250,6 +250,44 @@ def verify(
         root,
         markdown_out,
     )
+
+
+@app.command(name="demo")
+def run_demo(
+    path: Annotated[
+        Path | None,
+        typer.Option("--path", help="Build the demo repo here and keep it. [default: temp dir]"),
+    ] = None,
+) -> None:
+    """Try pruebalo in seconds: no model and no key, just git and pytest."""
+    import shutil
+    import tempfile
+
+    if path and path.exists() and any(path.iterdir()):
+        _fail(f"{path} is not empty")
+    target = path or Path(tempfile.mkdtemp(prefix="pruebalo-demo-"))
+    try:
+        demo.build(target)
+        where = target if path else "a temp folder"
+        _err(f"Built a demo shop repo in {where}: branch bulk-pricing, 6 findings to check.")
+        _run(
+            [Finding.from_dict(f) for f in demo.FINDINGS],
+            "main",
+            "HEAD",
+            None,
+            prover.DEFAULT_TIMEOUT,
+            None,
+            Format.text,
+            None,
+            FailOn.never,
+            True,
+            target,
+        )
+    finally:
+        if path is None:
+            shutil.rmtree(target, ignore_errors=True)
+    if path:
+        _err(f"Try it yourself: cd {path} && pruebalo verify findings.json")
 
 
 @app.command()

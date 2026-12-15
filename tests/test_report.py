@@ -39,7 +39,7 @@ def test_terminal_orders_by_verdict_and_hides_dropped(review):
     assert "assert 2 == 1" in lines[2]
     assert "kept as tests/test_pruebalo_real_bug.py" in text
     assert "PROVEN  New  [new code]" in text
-    assert "DROPPED Noise (passes)" in text
+    assert "DROPPED Noise\n        passes" in text
     assert "Noise" not in report.terminal(review, color=False, show_dropped=False)
     assert "\x1b[" in report.terminal(review, color=True)
 

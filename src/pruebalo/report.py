@@ -69,7 +69,8 @@ def result_lines(result: Result, color: bool = True) -> list[str]:
     f = result.finding
     label = paint(f"{LABELS[result.verdict]:<7}", COLORS[result.verdict], bold=True)
     if not result.verdict.reportable:
-        return [f"{label} " + paint(f"{f.title} ({result.reason})", typer.colors.BRIGHT_BLACK)]
+        grey = typer.colors.BRIGHT_BLACK
+        return [f"{label} " + paint(f.title, grey), paint(f"        {result.reason}", grey)]
     tag = "  [new code]" if result.verdict is Verdict.PROVEN_NEW_CODE else ""
     lines = [f"{label} {f.title}{paint(tag, typer.colors.CYAN)}"]
     where = f"{f.location} · " if f.location else ""
