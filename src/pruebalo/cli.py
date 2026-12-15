@@ -1,7 +1,8 @@
-"""Command line interface: ``pruebalo review`` and ``pruebalo verify``."""
+"""Command line interface: ``pruebalo review``, ``verify`` and ``comment``."""
 
 from __future__ import annotations
 
+import os
 import sys
 from enum import Enum
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from pruebalo import __version__, gitops, prover, report, reviewer
+from pruebalo import __version__, github, gitops, prover, report, reviewer
 from pruebalo.models import Finding, Result, Review
 from pruebalo.providers import ProviderError, get_provider
 
@@ -64,6 +65,10 @@ Keep = Annotated[
 ]
 Fmt = Annotated[Format, typer.Option("--format", "-f", help="Output format.")]
 Output = Annotated[Path | None, typer.Option("--output", "-o", help="Write the report here.")]
+MarkdownOut = Annotated[
+    Path | None,
+    typer.Option("--markdown-out", help="Also write the PR comment (Markdown) to this file."),
+]
 Fail = Annotated[
     FailOn, typer.Option("--fail-on", help="Exit with code 1 when a finding is proven.")
 ]
@@ -94,6 +99,7 @@ def _run(
     fail_on: FailOn,
     show_dropped: bool,
     root: Path,
+    markdown_out: Path | None = None,
 ) -> None:
     live = fmt is Format.text and output is None
     color = sys.stdout.isatty()
@@ -112,6 +118,8 @@ def _run(
     except gitops.GitError as exc:
         _fail(str(exc))
     _emit(review, fmt, output, show_dropped, color, live)
+    if markdown_out:
+        markdown_out.write_text(report.markdown(review) + "\n", encoding="utf-8")
     if fail_on is FailOn.proven and review.confirmed:
         raise typer.Exit(1)
 
@@ -166,6 +174,7 @@ def review(
     keep: Keep = None,
     fmt: Fmt = Format.text,
     output: Output = None,
+    markdown_out: MarkdownOut = None,
     fail_on: Fail = FailOn.never,
     show_dropped: Dropped = True,
     repo: Repo = Path("."),
@@ -187,7 +196,20 @@ def review(
         )
     if not findings:
         _err("The model reported no findings.")
-    _run(findings, base, head, python, timeout, keep, fmt, output, fail_on, show_dropped, root)
+    _run(
+        findings,
+        base,
+        head,
+        python,
+        timeout,
+        keep,
+        fmt,
+        output,
+        fail_on,
+        show_dropped,
+        root,
+        markdown_out,
+    )
 
 
 @app.command()
@@ -202,6 +224,7 @@ def verify(
     keep: Keep = None,
     fmt: Fmt = Format.text,
     output: Output = None,
+    markdown_out: MarkdownOut = None,
     fail_on: Fail = FailOn.never,
     show_dropped: Dropped = True,
     repo: Repo = Path("."),
@@ -213,4 +236,45 @@ def verify(
         findings = reviewer.parse_findings(text)
     except (OSError, ValueError) as exc:
         _fail(f"could not read findings: {exc}")
-    _run(findings, base, head, python, timeout, keep, fmt, output, fail_on, show_dropped, root)
+    _run(
+        findings,
+        base,
+        head,
+        python,
+        timeout,
+        keep,
+        fmt,
+        output,
+        fail_on,
+        show_dropped,
+        root,
+        markdown_out,
+    )
+
+
+@app.command()
+def comment(
+    report_file: Annotated[
+        Path, typer.Argument(metavar="REPORT", help="Markdown report from --format markdown.")
+    ],
+    pr: Annotated[
+        int | None, typer.Option("--pr", help="Pull request number (read from the event if unset).")
+    ] = None,
+    repository: Annotated[
+        str | None, typer.Option("--repository", envvar="GITHUB_REPOSITORY", help="owner/name.")
+    ] = None,
+) -> None:
+    """Post the Markdown report as one PR comment, edited in place on every push."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        _fail("set GITHUB_TOKEN to post the comment")
+    if not repository:
+        _fail("set GITHUB_REPOSITORY or pass --repository owner/name")
+    try:
+        body = report_file.read_text("utf-8")
+        number = pr or github.pr_number()
+        api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+        action = github.upsert_comment(repository, number, body, token, api)
+    except (OSError, ValueError, github.GitHubError) as exc:
+        _fail(str(exc))
+    _err(f"Comment {action} on {repository}#{number}.")
