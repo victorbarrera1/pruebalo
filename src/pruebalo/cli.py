@@ -65,6 +65,10 @@ Keep = Annotated[
 ]
 Fmt = Annotated[Format, typer.Option("--format", "-f", help="Output format.")]
 Output = Annotated[Path | None, typer.Option("--output", "-o", help="Write the report here.")]
+MarkdownOut = Annotated[
+    Path | None,
+    typer.Option("--markdown-out", help="Also write the PR comment (Markdown) to this file."),
+]
 Fail = Annotated[
     FailOn, typer.Option("--fail-on", help="Exit with code 1 when a finding is proven.")
 ]
@@ -95,6 +99,7 @@ def _run(
     fail_on: FailOn,
     show_dropped: bool,
     root: Path,
+    markdown_out: Path | None = None,
 ) -> None:
     live = fmt is Format.text and output is None
     color = sys.stdout.isatty()
@@ -113,6 +118,8 @@ def _run(
     except gitops.GitError as exc:
         _fail(str(exc))
     _emit(review, fmt, output, show_dropped, color, live)
+    if markdown_out:
+        markdown_out.write_text(report.markdown(review) + "\n", encoding="utf-8")
     if fail_on is FailOn.proven and review.confirmed:
         raise typer.Exit(1)
 
@@ -167,6 +174,7 @@ def review(
     keep: Keep = None,
     fmt: Fmt = Format.text,
     output: Output = None,
+    markdown_out: MarkdownOut = None,
     fail_on: Fail = FailOn.never,
     show_dropped: Dropped = True,
     repo: Repo = Path("."),
@@ -188,7 +196,20 @@ def review(
         )
     if not findings:
         _err("The model reported no findings.")
-    _run(findings, base, head, python, timeout, keep, fmt, output, fail_on, show_dropped, root)
+    _run(
+        findings,
+        base,
+        head,
+        python,
+        timeout,
+        keep,
+        fmt,
+        output,
+        fail_on,
+        show_dropped,
+        root,
+        markdown_out,
+    )
 
 
 @app.command()
@@ -203,6 +224,7 @@ def verify(
     keep: Keep = None,
     fmt: Fmt = Format.text,
     output: Output = None,
+    markdown_out: MarkdownOut = None,
     fail_on: Fail = FailOn.never,
     show_dropped: Dropped = True,
     repo: Repo = Path("."),
@@ -214,7 +236,20 @@ def verify(
         findings = reviewer.parse_findings(text)
     except (OSError, ValueError) as exc:
         _fail(f"could not read findings: {exc}")
-    _run(findings, base, head, python, timeout, keep, fmt, output, fail_on, show_dropped, root)
+    _run(
+        findings,
+        base,
+        head,
+        python,
+        timeout,
+        keep,
+        fmt,
+        output,
+        fail_on,
+        show_dropped,
+        root,
+        markdown_out,
+    )
 
 
 @app.command()
