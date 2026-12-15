@@ -1,7 +1,8 @@
-"""Command line interface: ``pruebalo review`` and ``pruebalo verify``."""
+"""Command line interface: ``pruebalo review``, ``verify`` and ``comment``."""
 
 from __future__ import annotations
 
+import os
 import sys
 from enum import Enum
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from pruebalo import __version__, gitops, prover, report, reviewer
+from pruebalo import __version__, github, gitops, prover, report, reviewer
 from pruebalo.models import Finding, Result, Review
 from pruebalo.providers import ProviderError, get_provider
 
@@ -214,3 +215,31 @@ def verify(
     except (OSError, ValueError) as exc:
         _fail(f"could not read findings: {exc}")
     _run(findings, base, head, python, timeout, keep, fmt, output, fail_on, show_dropped, root)
+
+
+@app.command()
+def comment(
+    report_file: Annotated[
+        Path, typer.Argument(metavar="REPORT", help="Markdown report from --format markdown.")
+    ],
+    pr: Annotated[
+        int | None, typer.Option("--pr", help="Pull request number (read from the event if unset).")
+    ] = None,
+    repository: Annotated[
+        str | None, typer.Option("--repository", envvar="GITHUB_REPOSITORY", help="owner/name.")
+    ] = None,
+) -> None:
+    """Post the Markdown report as one PR comment, edited in place on every push."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        _fail("set GITHUB_TOKEN to post the comment")
+    if not repository:
+        _fail("set GITHUB_REPOSITORY or pass --repository owner/name")
+    try:
+        body = report_file.read_text("utf-8")
+        number = pr or github.pr_number()
+        api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+        action = github.upsert_comment(repository, number, body, token, api)
+    except (OSError, ValueError, github.GitHubError) as exc:
+        _fail(str(exc))
+    _err(f"Comment {action} on {repository}#{number}.")
