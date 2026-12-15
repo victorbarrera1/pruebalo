@@ -56,30 +56,39 @@ def _failure_line(result: Result) -> str:
     return ""
 
 
-def terminal(review: Review, color: bool = True, show_dropped: bool = True) -> str:
+def _painter(color: bool):
     def paint(text: str, fg=None, bold: bool = False) -> str:
         return typer.style(text, fg=fg, bold=bold) if color else text
 
+    return paint
+
+
+def result_lines(result: Result, color: bool = True) -> list[str]:
+    """The lines that describe one result in the terminal."""
+    paint = _painter(color)
+    f = result.finding
+    label = paint(f"{LABELS[result.verdict]:<7}", COLORS[result.verdict], bold=True)
+    if not result.verdict.reportable:
+        return [f"{label} " + paint(f"{f.title} ({result.reason})", typer.colors.BRIGHT_BLACK)]
+    tag = "  [new code]" if result.verdict is Verdict.PROVEN_NEW_CODE else ""
+    lines = [f"{label} {f.title}{paint(tag, typer.colors.CYAN)}"]
+    where = f"{f.location} · " if f.location else ""
+    lines.append(paint(f"        {where}{result.reason}", typer.colors.BRIGHT_BLACK))
+    failure = _failure_line(result)
+    if failure and result.verdict.confirmed:
+        lines.append(paint(f"        {failure}", typer.colors.RED))
+    if result.kept_as:
+        lines.append(paint(f"        kept as {result.kept_as}", typer.colors.GREEN))
+    return lines
+
+
+def terminal(review: Review, color: bool = True, show_dropped: bool = True) -> str:
     lines = []
     for result in _sorted(review):
-        if not result.verdict.reportable and not show_dropped:
-            continue
-        f = result.finding
-        label = paint(f"{LABELS[result.verdict]:<7}", COLORS[result.verdict], bold=True)
-        if result.verdict.reportable:
-            tag = "  [new code]" if result.verdict is Verdict.PROVEN_NEW_CODE else ""
-            lines.append(f"{label} {f.title}{paint(tag, typer.colors.CYAN)}")
-            where = f"{f.location} · " if f.location else ""
-            lines.append(paint(f"        {where}{result.reason}", typer.colors.BRIGHT_BLACK))
-            failure = _failure_line(result)
-            if failure and result.verdict.confirmed:
-                lines.append(paint(f"        {failure}", typer.colors.RED))
-            if result.kept_as:
-                lines.append(paint(f"        kept as {result.kept_as}", typer.colors.GREEN))
-        else:
-            lines.append(paint(f"{label} {f.title} ({result.reason})", typer.colors.BRIGHT_BLACK))
+        if result.verdict.reportable or show_dropped:
+            lines += result_lines(result, color)
     lines.append("")
-    lines.append(paint(summary(review), bold=True))
+    lines.append(_painter(color)(summary(review), bold=True))
     return "\n".join(lines)
 
 
