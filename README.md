@@ -11,10 +11,12 @@ Every finding comes with a pytest test. pruebalo runs that test on your change *
 ![pruebalo proving two findings and dropping three in a demo repo](docs/demo.gif)
 
 ```bash
-uvx pruebalo demo
+uvx --from git+https://github.com/victorbarrera1/pruebalo pruebalo demo
 ```
 
 That runs the demo above on your machine in a few seconds: a real git repo, real pytest runs, no model and no API key. All you need is [uv](https://docs.astral.sh/uv/).
+
+pruebalo is not on PyPI yet. To keep it installed, run `uv tool install git+https://github.com/victorbarrera1/pruebalo`; the commands below assume you did.
 
 > *pruebalo* is Chilean Spanish for "try it", and *prueba* means both "test" and "proof".
 
@@ -61,17 +63,18 @@ model or reviewer ───┘
 ```bash
 # Local model (default): install Ollama, then
 ollama pull qwen2.5-coder:7b
-uvx pruebalo review                 # reviews HEAD against main
+pruebalo review                     # reviews HEAD against main
 
 # Or bring your own key
 export ANTHROPIC_API_KEY=...        # or OPENAI_API_KEY (+ OPENAI_BASE_URL for OpenRouter, Groq, vLLM...)
-uvx 'pruebalo[anthropic]' review --model <model-name>
+uv tool install 'pruebalo[anthropic] @ git+https://github.com/victorbarrera1/pruebalo'
+pruebalo review --model <model-name>
 ```
 
 ### Verify findings from anywhere
 
 ```bash
-uvx pruebalo verify findings.json         # or: other-tool | uvx pruebalo verify -
+pruebalo verify findings.json         # or: other-tool | pruebalo verify -
 ```
 
 A findings file is a JSON list (or `{"findings": [...]}`) where each item has a `title` and a `test`:
@@ -140,7 +143,7 @@ Inputs: `provider`, `model`, `findings` (verify a file instead of calling a mode
 | `PRUEBALO_MODEL` | Model name, instead of `--model`. Required for `openai` and `anthropic`. |
 | `OLLAMA_HOST` | Ollama server. Default `http://localhost:11434`, model `qwen2.5-coder:7b`. |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | Any OpenAI-compatible server: OpenAI, OpenRouter, Groq, Together, LM Studio, llama.cpp, vLLM. |
-| `ANTHROPIC_API_KEY` | Claude models, with `pip install 'pruebalo[anthropic]'`. |
+| `ANTHROPIC_API_KEY` | Claude models, with `pip install 'pruebalo[anthropic] @ git+https://github.com/victorbarrera1/pruebalo'`. |
 | `GITHUB_TOKEN` | Posting the PR comment with `pruebalo comment`. |
 
 With `--provider auto` (the default), pruebalo uses Anthropic if its key is set, then an OpenAI-compatible server, then Ollama.
