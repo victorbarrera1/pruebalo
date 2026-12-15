@@ -22,7 +22,7 @@ pruebalo is not on PyPI yet. To keep it installed, run `uv tool install git+http
 
 ## Why?
 
-AI reviewers are noisy. In [Greptile's own measurements](https://greptile.com/blog/make-llms-shut-up), 79% of their bot's comments were nits and only 19% got addressed. A [CMU study of 3,100 developer opinions](https://www.alphaxiv.org/abs/2607.07980.md) found review is now the bottleneck and false alarms are a top complaint. Teams [try a dozen bots and keep one](https://www.indiehackers.com/post/we-ran-11-ai-pr-bots-and-kept-1-061e5ec680).
+AI reviewers are noisy. In [Greptile's own measurements](https://greptile.com/blog/make-llms-shut-up), 79% of their bot's comments were nits and only 19% got addressed. A [CMU study of 3,100 practitioner write-ups](https://www.alphaxiv.org/abs/2607.07980.md) on code review in the AI era records a common refrain: agents now write code faster than people can review it, and AI reviewers can raise false alarms. Teams [try a dozen bots and keep one](https://www.indiehackers.com/post/we-ran-11-ai-pr-bots-and-kept-1-061e5ec680).
 
 The fix most tools try is a better prompt or a filter. pruebalo asks for evidence instead:
 
