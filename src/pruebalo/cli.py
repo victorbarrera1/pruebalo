@@ -268,7 +268,8 @@ def run_demo(
     target = path or Path(tempfile.mkdtemp(prefix="pruebalo-demo-"))
     try:
         demo.build(target)
-        _err(f"Demo repo: {target} (branch bulk-pricing, 6 findings from another reviewer)")
+        where = target if path else "a temp folder"
+        _err(f"Built a demo shop repo in {where}: branch bulk-pricing, 6 findings to check.")
         _run(
             [Finding.from_dict(f) for f in demo.FINDINGS],
             "main",
