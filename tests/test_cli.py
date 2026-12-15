@@ -53,6 +53,15 @@ def test_verify_markdown_and_keep(shop, tmp_path):
     assert len(list(kept.glob("test_pruebalo_*.py"))) == 2
 
 
+def test_verify_markdown_out_next_to_json(shop, tmp_path):
+    repo, base, findings = shop
+    md = tmp_path / "comment.md"
+    result = verify(repo, base, str(findings), "-f", "json", "--markdown-out", str(md))
+    assert result.exit_code == 0, result.output
+    assert md.read_text().startswith("<!-- pruebalo -->")
+    assert '"proven": 2' in result.output
+
+
 def test_verify_reads_stdin(shop):
     repo, base, _ = shop
     result = runner.invoke(
