@@ -50,7 +50,11 @@ def main(
 
 Base = Annotated[
     str | None,
-    typer.Option("--base", "-b", help="Branch or commit the change builds on. [default: main]"),
+    typer.Option(
+        "--base",
+        "-b",
+        help="Branch or commit the change builds on. [default: origin/HEAD, then main or master]",
+    ),
 ]
 Head = Annotated[str, typer.Option("--head", help="Commit with the change.")]
 Repo = Annotated[Path, typer.Option("--repo", help="Path inside the git repository.")]
